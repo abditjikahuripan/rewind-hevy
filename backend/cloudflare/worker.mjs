@@ -85,6 +85,31 @@ async function restoreVersion(env, uid, routineId, versionId, previewOnly) {
   return result;
 }
 const json = (code, obj, extra = {}) => new Response(JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json', ...extra } });
+// Official backend UI: same-origin, cookie session only — no uid in any URL.
+const APP_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REWIND for Hevy</title><body style="font-family:system-ui;max-width:720px;margin:2rem auto;padding:0 1rem">
+<h1>REWIND for Hevy</h1><p id="who">Checking session…</p>
+<p><button id="snap">Snapshot now</button> <button id="refresh">Refresh versions</button></p>
+<div id="list"></div><pre id="out" style="white-space:pre-wrap"></pre>
+<script>
+const out=document.getElementById('out'),list=document.getElementById('list');
+const show=o=>out.textContent=typeof o==='string'?o:JSON.stringify(o,null,2);
+async function api(p,m='GET'){const r=await fetch(p,{method:m,credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
+async function load(){try{const s=await api('/api/session');document.getElementById('who').textContent=s.connected?('Connected as '+(s.username||s.uid)):'Not connected';
+ const e=await api('/api/export');list.innerHTML='';
+ for(const[rid,vs]of Object.entries(e.versions||{}))for(const v of vs){const d=document.createElement('div');
+  d.textContent=(v.routine?.title||rid)+' · '+v.at+' · '+v.reason+' ';
+  const pv=document.createElement('button');pv.textContent='Preview restore';
+  pv.onclick=async()=>{try{show(await api('/api/restore/preview?routine='+encodeURIComponent(rid)+'&version='+v.id));
+   const ap=document.createElement('button');ap.textContent='Approve restore';
+   ap.onclick=async()=>{try{show(await api('/api/restore?routine='+encodeURIComponent(rid)+'&version='+v.id,'POST'));load()}catch(x){show(String(x))}};
+   out.after(ap)}catch(x){show(String(x))}};
+  d.append(pv);list.append(d)}
+ if(!list.children.length)list.textContent='No versions yet — press Snapshot now.';
+}catch(x){document.getElementById('who').innerHTML='Not connected. <a href="/auth/start">Connect Hevy</a>';show(String(x))}}
+document.getElementById('snap').onclick=async()=>{try{show(await api('/api/snapshot','POST'));load()}catch(x){show(String(x))}};
+document.getElementById('refresh').onclick=load;load();
+</script></body></html>`;
 async function sessionUid(env, req) {
   const m = (req.headers.get('cookie') || '').match(/rewind_session=([^;]+)/);
   if (!m) return null;
@@ -114,16 +139,24 @@ export default {
         // redirect_uri identical to authorize step (RFC 6749 §4.1.3: required when sent there)
         const t = await tokenRequest(env, { grant_type: 'authorization_code', code, redirect_uri: (env.HEVY_REDIRECT_URI || '').trim() });
         const uid = t.user_id || t.username;
-        await saveUser(env, uid, { uid, connected_at: new Date().toISOString(), versions: {},
+        const prev = await loadUser(env, uid); // reconnect must never wipe version history
+        await saveUser(env, uid, { uid, username: t.username || prev?.username || null, connected_at: new Date().toISOString(), versions: prev?.versions || {},
           tokens: await encrypt(env, JSON.stringify({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + t.expires_in * 1000 })) });
         let snapshot = 'done'; try { await snapshotUser(env, uid, 'connect'); } catch { snapshot = 'pending'; }
         const cookie = `rewind_session=${encodeURIComponent(uid)}.${await hmac(env, uid)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`;
-        return json(200, { connected: true, username: t.username || null, snapshot }, { 'Set-Cookie': cookie });
+        // uid is t.user_id, NOT the username — return it, or the browser can never call /api/*
+        return json(200, { connected: true, uid, username: t.username || null, snapshot, app: '/app' }, { 'Set-Cookie': cookie });
       }
+      if (url.pathname === '/app') return new Response(APP_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       if (url.pathname.startsWith('/api/')) {
+        // Cookie session is the credential; uid query no longer required (uid is the
+        // opaque Hevy user_id, which the browser cannot guess). If uid is supplied it
+        // must still match the session, so nobody can act for another user.
         const uid = await sessionUid(env, req);
-        if (!uid || uid !== url.searchParams.get('uid')) return json(401, { error: 'connect Hevy first' });
-        const u = url.searchParams.get('uid');
+        const qUid = url.searchParams.get('uid');
+        if (!uid || (qUid && qUid !== uid)) return json(401, { error: 'connect Hevy first' });
+        const u = uid;
+        if (url.pathname === '/api/session') { const rec = await loadUser(env, u); return json(200, { connected: Boolean(rec), uid: u, username: rec?.username || null }); }
         if (url.pathname === '/api/snapshot' && req.method === 'POST') return json(200, { added: await snapshotUser(env, u, 'manual') });
         if (url.pathname === '/api/restore/preview') return json(200, await restoreVersion(env, u, url.searchParams.get('routine'), url.searchParams.get('version'), true));
         if (url.pathname === '/api/restore' && req.method === 'POST') return json(200, await restoreVersion(env, u, url.searchParams.get('routine'), url.searchParams.get('version'), false));
