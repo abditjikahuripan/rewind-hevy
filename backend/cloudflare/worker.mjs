@@ -146,30 +146,139 @@ async function restoreVersion(env, uid, routineId, versionId, previewOnly) {
   return result;
 }
 const json = (code, obj, extra = {}) => new Response(JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json', ...extra } });
-// Official backend UI: same-origin, cookie session only — no uid in any URL.
-const APP_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>REWIND for Hevy</title><body style="font-family:system-ui;max-width:720px;margin:2rem auto;padding:0 1rem">
-<h1>REWIND for Hevy</h1><p id="who">Checking session…</p>
-<p><button id="snap">Snapshot now</button> <button id="refresh">Refresh versions</button></p>
-<div id="list"></div><pre id="out" style="white-space:pre-wrap"></pre>
+// Official backend UI (judge door): same-origin, cookie session only — no uid in any URL.
+// UI only — API/token logic below is untouched by this markup.
+const APP_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REWIND for Hevy — Routine Time Machine (live app)</title>
+<meta name="description" content="REWIND snapshots every Hevy routine, shows exactly what changed, and restores any version only after your approval.">
+<style>
+:root{--bg:#0b0f14;--panel:#121922;--panel2:#182230;--line:#243144;--text:#eef4fb;--muted:#9db0c4;--accent:#7ee787;--accent2:#58a6ff;--warn:#ffb86b}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#17351f 0,transparent 55%),radial-gradient(800px 450px at 0% 0%,#12283f 0,transparent 50%),var(--bg);color:var(--text)}
+a{color:var(--accent2)}button{font:inherit;cursor:pointer}
+.wrap{max-width:860px;margin:0 auto;padding:22px 18px 56px}
+.logo{display:flex;align-items:center;gap:12px}.mark{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#2ea043);display:grid;place-items:center;color:#06210f;font-weight:900;font-size:22px}
+.logo b{font-size:24px;letter-spacing:.14em}.logo small{display:block;color:var(--muted)}
+h1{font-size:clamp(28px,4.5vw,44px);line-height:1.05;margin:22px 0 10px}h1 em{color:var(--accent);font-style:normal}
+h2{margin:0 0 10px;font-size:19px}.muted{color:var(--muted);line-height:1.55}.small{font-size:13px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:800;background:var(--accent);color:#06210f;display:inline-block;text-decoration:none}
+.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:#3a1d1d;color:#ff7b72;border:1px solid #6e2b2b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.pill{display:inline-block;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:13px}
+.pill strong{color:var(--accent)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px}
+.step b{display:block;margin-bottom:6px}.step span{color:var(--muted);font-size:13px;line-height:1.45;display:block}
+.version{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;flex-wrap:wrap}
+.version b{display:block}.version span{color:var(--muted);font-size:13px}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:13px;line-height:1.5;max-height:480px;overflow:auto}
+.notice{border:1px solid #6e532b;background:#2a2113;color:#ffd9a0;border-radius:12px;padding:13px 15px;line-height:1.5;font-size:14px}
+footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
+@media(max-width:640px){.steps{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<header class="logo"><div class="mark" aria-hidden="true">↺</div><div><b>REWIND</b><small>for Hevy · Routine Time Machine · live app</small></div></header>
+<h1>Hevy keeps no earlier version of your routine. <em>REWIND does.</em></h1>
+<p class="muted">This is the live REWIND app — the main door. Connect Hevy once, and every routine gets a protected version history you can preview and restore with one approved tap.</p>
+<p><span class="pill" id="who" role="status"><strong>Checking session…</strong></span></p>
+<div class="row">
+  <a class="btn" id="connectLink" href="/auth/start">Connect with Hevy</a>
+  <button class="btn secondary" id="snap" disabled>＋ Snapshot now</button>
+  <button class="btn secondary" id="refresh">Refresh versions</button>
+  <a class="btn secondary" href="https://abditjikahuripan.github.io/rewind-hevy/">Try the sample-data demo</a>
+</div>
+<section class="steps" aria-label="How REWIND works">
+  <div class="step"><b>1 · Snapshot</b><span>REWIND checks your routines about every 15 minutes and keeps a version whenever one changes. Snapshot now forces a check.</span></div>
+  <div class="step"><b>2 · Versions</b><span>Every protected version is listed below with its time and why it was taken. Nothing is overwritten silently.</span></div>
+  <div class="step"><b>3 · Preview, then approve</b><span>Preview shows the exact routine that would be written. Nothing writes until you approve — and the version it replaces is snapshotted first, so undo always exists.</span></div>
+</section>
+<section class="card">
+  <h2>Your protected versions</h2>
+  <p class="muted small">Newest first, grouped by routine. Preview a restore before approving anything.</p>
+  <div id="list"><p class="muted">Loading…</p></div>
+  <div id="approveBox"></div>
+  <pre id="out" aria-live="polite">Status and restore previews appear here.</pre>
+</section>
+<section class="card">
+  <h2>Privacy, in plain words</h2>
+  <p class="muted">REWIND asks for the smallest access that can do the job: <b>modify-routine</b> (read routines, restore a version you approve) and <b>read-exercise</b> (exercise names for readable diffs). Not requested: no workouts, no body data, no profile.</p>
+  <p class="muted">OAuth runs server-side; tokens are encrypted at rest and never reach this page, a public repo, or a screenshot. Snapshots exist for one purpose — giving your routine back. They are shown only to you, never sold, never used to train a model, and kept until you delete them or disconnect.</p>
+  <div class="row">
+    <button class="btn secondary" id="exportBtn" disabled>Export my snapshots (JSON)</button>
+    <button class="btn danger" id="disconnectBtn" disabled>Disconnect &amp; delete my data</button>
+  </div>
+  <p class="muted small">Export downloads your snapshots as JSON. Disconnect ends access and deletes your snapshots from active systems.</p>
+</section>
+<footer>REWIND is an independent companion for Hevy, not operated or endorsed by Hevy. Demo data on the demo page is sample data; this live app only ever shows your own connected routines. Restore always previews the exact change and waits for your approval.</footer>
+</div>
 <script>
-const out=document.getElementById('out'),list=document.getElementById('list');
-const show=o=>out.textContent=typeof o==='string'?o:JSON.stringify(o,null,2);
-async function api(p,m='GET'){const r=await fetch(p,{method:m,credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
-async function load(){try{const s=await api('/api/session');document.getElementById('who').textContent=s.connected?('Connected as '+(s.username||s.uid)):'Not connected';
- const e=await api('/api/export');list.innerHTML='';
- for(const[rid,vs]of Object.entries(e.versions||{}))for(const v of vs){const d=document.createElement('div');
-  d.textContent=(v.routine?.title||rid)+' · '+v.at+' · '+v.reason+' ';
-  const pv=document.createElement('button');pv.textContent='Preview restore';
-  pv.onclick=async()=>{try{show(await api('/api/restore/preview?routine='+encodeURIComponent(rid)+'&version='+v.id));
-   const ap=document.createElement('button');ap.textContent='Approve restore';
-   ap.onclick=async()=>{try{show(await api('/api/restore?routine='+encodeURIComponent(rid)+'&version='+v.id,'POST'));load()}catch(x){show(String(x))}};
-   out.after(ap)}catch(x){show(String(x))}};
-  d.append(pv);list.append(d)}
- if(!list.children.length)list.textContent='No versions yet — press Snapshot now.';
-}catch(x){document.getElementById('who').innerHTML='Not connected. <a href="/auth/start">Connect Hevy</a>';show(String(x))}}
-document.getElementById('snap').onclick=async()=>{try{show(await api('/api/snapshot','POST'));load()}catch(x){show(String(x))}};
-document.getElementById('refresh').onclick=load;load();
+const out=document.getElementById('out'),list=document.getElementById('list'),who=document.getElementById('who'),approveBox=document.getElementById('approveBox');
+const show=o=>{out.textContent=typeof o==='string'?o:JSON.stringify(o,null,2)};
+async function api(p,m){const r=await fetch(p,{method:m||'GET',credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
+function setConnected(on,label){
+  who.textContent='';
+  const strong=document.createElement('strong');strong.textContent=on?'Connected':'Not connected';
+  who.append(strong,document.createTextNode(on?' · '+(label||'your Hevy account'):' · tap Connect with Hevy to start'));
+  document.getElementById('snap').disabled=!on;
+  document.getElementById('exportBtn').disabled=!on;
+  document.getElementById('disconnectBtn').disabled=!on;
+  document.getElementById('connectLink').textContent=on?'Reconnect Hevy':'Connect with Hevy';
+}
+async function load(){
+  approveBox.innerHTML='';
+  try{
+    const s=await api('/api/session');
+    if(!s.connected){setConnected(false);list.innerHTML='<p class="muted">Not connected yet. Tap <b>Connect with Hevy</b> above — your first snapshot is taken during connect, then return to this /app page to see your versions.</p>';show('Not connected. No data is stored before you connect.');return}
+    setConnected(true,s.username||'your Hevy account');
+    const e=await api('/api/export');list.innerHTML='';
+    const groups=Object.entries(e.versions||{});
+    let total=0;
+    for(const pair of groups){const rid=pair[0],vs=pair[1];total+=vs.length;
+      const sorted=[...vs].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+      for(const v of sorted){
+        const d=document.createElement('div');d.className='version';
+        const left=document.createElement('div');
+        const title=document.createElement('b');title.textContent=(v.routine&&v.routine.title)||rid;
+        const meta=document.createElement('span');
+        const when=v.at?new Date(v.at).toLocaleString():'';meta.textContent=when+' · '+(v.reason||'snapshot');
+        left.append(title,meta);
+        const pv=document.createElement('button');pv.className='btn secondary';pv.textContent='Preview restore';
+        pv.onclick=async()=>{
+          approveBox.innerHTML='';show('Loading preview… nothing is written by previewing.');
+          try{
+            const p=await api('/api/restore/preview?routine='+encodeURIComponent(rid)+'&version='+encodeURIComponent(v.id));
+            show('PREVIEW ONLY — nothing has been written.\\nChanged vs live routine: '+(p.changed?'yes':'no, this version already matches live')+'\\nExact payload that Approve would write:\\n'+JSON.stringify(p.payload,null,2));
+            const note=document.createElement('p');note.className='notice';
+            note.textContent='Approving writes exactly the payload above. Your current live version is snapshotted first, so undo always exists.';
+            const ap=document.createElement('button');ap.className='btn';ap.textContent='✓ Approve restore';
+            const cancel=document.createElement('button');cancel.className='btn secondary';cancel.textContent='Cancel — write nothing';
+            cancel.onclick=()=>{approveBox.innerHTML='';show('Cancelled. Nothing was written.')};
+            ap.onclick=async()=>{ap.disabled=true;cancel.disabled=true;show('Restoring…');
+              try{const r=await api('/api/restore?routine='+encodeURIComponent(rid)+'&version='+encodeURIComponent(v.id),'POST');
+                show('Restore approved and written. The version it replaced was snapshotted first — preview that version below to undo.\\n'+JSON.stringify(r,null,2));load();
+              }catch(x){ap.disabled=false;cancel.disabled=false;show('Restore failed, nothing was approved twice: '+String(x&&x.message||x))}};
+            const row=document.createElement('div');row.className='row';row.append(ap,cancel);
+            approveBox.append(note,row);
+            approveBox.scrollIntoView({behavior:'smooth',block:'nearest'});
+          }catch(x){show('Preview failed: '+String(x&&x.message||x))}
+        };
+        d.append(left,pv);list.append(d);
+      }
+    }
+    if(!total)list.innerHTML='<p class="muted">No versions yet — press <b>Snapshot now</b> to protect your current routines.</p>';
+    else show(total+' protected version'+(total===1?'':'s')+' across '+groups.length+' routine'+(groups.length===1?'':'s')+'. Preview any version before approving a restore.');
+  }catch(x){
+    setConnected(false);
+    list.innerHTML='<p class="muted">Not connected yet. Tap <b>Connect with Hevy</b> above — your first snapshot is taken during connect, then return to this /app page to see your versions.</p>';
+    show('Not connected. No data is stored before you connect.');
+  }
+}
+document.getElementById('snap').onclick=async()=>{show('Snapshotting your current routines…');try{const r=await api('/api/snapshot','POST');show('Snapshot check done — '+r.added+' new version'+(r.added===1?'':'s')+' protected.');load()}catch(x){show('Snapshot failed: '+String(x&&x.message||x))}};
+document.getElementById('refresh').onclick=load;
+document.getElementById('exportBtn').onclick=async()=>{try{const e=await api('/api/export');const blob=new Blob([JSON.stringify(e,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rewind-snapshots.json';a.click();URL.revokeObjectURL(a.href);show('Snapshots exported as JSON. Your data leaves only when you tap export.')}catch(x){show('Export failed: '+String(x&&x.message||x))}};
+document.getElementById('disconnectBtn').onclick=async()=>{if(!confirm('Disconnect Hevy and delete your REWIND snapshots? This cannot be undone.'))return;try{await api('/api/disconnect','POST');show('Disconnected. Access ended and your snapshots were deleted.');load()}catch(x){show('Disconnect failed: '+String(x&&x.message||x))}};
+load();
 </script></body></html>`;
 async function sessionUid(env, req) {
   const m = (req.headers.get('cookie') || '').match(/rewind_session=([^;]+)/);

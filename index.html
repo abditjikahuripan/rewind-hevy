@@ -21,6 +21,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:14px;fl
 .hero h1 em{color:var(--accent);font-style:normal}
 .hero p{color:var(--muted);font-size:17px;line-height:1.55;margin:0 0 18px}
 .btn{border:0;border-radius:12px;padding:12px 18px;font-weight:800;background:var(--accent);color:#06210f}
+a.btn{display:inline-block;text-decoration:none}
 .btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 .btn.danger{background:#3a1d1d;color:var(--danger);border:1px solid #6e2b2b}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -60,7 +61,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 <div class="wrap">
 <header>
   <div class="logo"><div class="mark" aria-hidden="true">↺</div><div><b>REWIND</b><small>for Hevy · Routine Time Machine</small></div></div>
-  <div class="pill"><strong>Demo mode</strong> · sample data, no account needed</div>
+  <div class="pill"><strong>Live backend is up</strong> · this page is a sample-data demo, no account needed</div>
 </header>
 
 <section class="hero">
@@ -68,10 +69,14 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
     <h1>Hevy keeps no earlier version of your routine. <em>REWIND does.</em></h1>
     <p>Snapshot every routine, see exactly what changed, and restore any version with one approved tap. Break the sample below — then bring it back in ten seconds.</p>
     <div class="row">
-      <button class="btn" id="breakBtn">💥 Break my Push Day</button>
-      <button class="btn secondary" id="snapshotBtn">＋ Snapshot now</button>
+      <a class="btn" href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/app">Open the live REWIND app →</a>
+      <a class="btn secondary" href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/auth/start">Connect with Hevy</a>
     </div>
-    <p class="muted small" id="heroStatus" role="status">Sample data is labelled demo data. Nothing here touches a real Hevy account.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn secondary" id="breakBtn">💥 Break my Push Day (demo)</button>
+      <button class="btn secondary" id="snapshotBtn">＋ Snapshot now (demo)</button>
+    </div>
+    <p class="muted small" id="heroStatus" role="status">Live status: the REWIND backend is deployed and connected — snapshot, restore and undo are proven on a real Hevy account. This page itself is sample data only; nothing here touches a real Hevy account. Use the live app above for your own routines.</p>
   </div>
   <div class="stats" aria-label="Protection summary">
     <div class="stat"><b id="statVersions">0</b><span>versions protected in this demo</span></div>
@@ -136,9 +141,12 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
       <div class="diffrow"><b>modify-routine</b><span>read routines, restore a version you approve</span></div>
       <div class="diffrow"><b>read-exercise</b><span>exercise names for readable diffs</span></div>
       <div class="diffrow"><b>Not requested</b><span>no workouts · no body data · no profile</span></div>
-      <p class="muted small">OAuth runs server-side. Tokens never reach this page, a public repo, or a screenshot. Before any restore, REWIND re-reads the live routine and stops if it changed since the preview.</p>
-      <button class="btn" id="connectBtn">Connect with Hevy</button>
-      <p class="muted small" id="connectStatus" role="status">Demo build: connect opens after the developer app is registered. The demo above is fully usable without an account.</p>
+      <p class="muted small">OAuth runs server-side on the live REWIND backend. Tokens never reach this page, a public repo, or a screenshot. Before any restore, REWIND re-reads the live routine and stops if it changed since the preview.</p>
+      <div class="row">
+        <a class="btn" id="connectBtn" href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/auth/start">Connect with Hevy</a>
+        <a class="btn secondary" href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/app">Open live app</a>
+      </div>
+      <p class="muted small" id="connectStatus" role="status">Live: Connect goes to the official REWIND backend, which starts Hevy OAuth. After connecting, the live app at /app is your main door — snapshot, versions, preview and approved restore. This demo page stays sample data and is fully usable without an account.</p>
     </div>
     <div class="card">
       <h2 style="margin-top:0">Privacy, in plain words</h2>
@@ -157,6 +165,8 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 
 <footer>
   REWIND is an independent companion for Hevy, not operated or endorsed by Hevy. Demo data on this page is sample data.
+  Live app: <a href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/app">rewind-hevy-backend.muhammadabdillah825.workers.dev/app</a> ·
+  Connect: <a href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/auth/start">/auth/start</a>.
   Built for Hevy Labs — Best Utility. Restore always previews the exact change and waits for your approval.
 </footer>
 </div>
@@ -305,7 +315,8 @@ $('#snapshotBtn').onclick=()=>{
   $('#heroStatus').textContent=`Snapshot saved for ${r.name}. It sits under the live version in the timeline, ready to restore.`;
   showTab('timeline');renderAll();
 };
-$('#connectBtn').onclick=()=>{$('#connectStatus').textContent='Demo build: connect opens after the developer app is registered. No account, password, or token is asked for on this page.';};
+// Connect is a plain link to the live backend /auth/start — no account,
+// password, or token is ever asked for on this demo page.
 $('#exportBtn').onclick=()=>{
   const blob=new Blob([JSON.stringify({demo:true,routines},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rewind-demo-snapshots.json';a.click();URL.revokeObjectURL(a.href);
@@ -315,7 +326,7 @@ $('#deleteBtn').onclick=()=>{
   routines=JSON.parse(JSON.stringify(INITIAL));
   activity=[];restores=0;broken=false;selectedRoutine='push';selectedVersion='push-v5';
   $('#search').value='';
-  $('#heroStatus').textContent='Sample data is labelled demo data. Nothing here touches a real Hevy account.';
+  $('#heroStatus').textContent='Live backend is up; this page is sample data only. Nothing here touches a real Hevy account — use the live app above for your own routines.';
   $('#privacyStatus').textContent='Demo data deleted and reset to the original sample. In the connected app, disconnect deletes snapshots from active systems without undue delay.';
   renderAll();
 };
