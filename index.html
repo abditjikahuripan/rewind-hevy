@@ -61,7 +61,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 <div class="wrap">
 <header>
   <div class="logo"><div class="mark" aria-hidden="true">↺</div><div><b>REWIND</b><small>for Hevy · Routine Time Machine</small></div></div>
-  <div class="pill"><strong>Live backend is up</strong> · this page is a sample-data demo, no account needed</div>
+  <div class="pill"><strong>Demo — sample data</strong> · live backend is up · no account needed for this page</div>
 </header>
 
 <section class="hero">
@@ -104,7 +104,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
     </div>
     <div class="card">
       <h2 id="timelineTitle" style="margin-top:0">Push Day — version timeline</h2>
-      <p class="muted" id="timelineSub">Every save becomes a version. Nothing is overwritten silently.</p>
+      <p class="muted" id="timelineSub">In the live app, changes are captured on connect, about every 15 minutes, or when you tap Snapshot now. The 100 most recent versions per routine are kept.</p>
       <div id="versionList"></div>
     </div>
   </div>
@@ -128,7 +128,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 <section id="tab-activity" hidden>
   <div class="card">
     <h2 style="margin-top:0">Activity &amp; undo log</h2>
-    <p class="muted">Every restore is logged with the version it replaced. Undo puts that version back — also only after your tap.</p>
+    <p class="muted">In this demo, undo is one tap. In the live app, undo means previewing and approving a restore of the pre-restore version that was snapshotted before the write.</p>
     <div id="activityList"><p class="muted">No restores yet. Break the sample Push Day, then restore it from the timeline.</p></div>
   </div>
 </section>
@@ -141,7 +141,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
       <div class="diffrow"><b>modify-routine</b><span>read routines, restore a version you approve</span></div>
       <div class="diffrow"><b>read-exercise</b><span>exercise names for readable diffs</span></div>
       <div class="diffrow"><b>Not requested</b><span>no workouts · no body data · no profile</span></div>
-      <p class="muted small">OAuth runs server-side on the live REWIND backend. Tokens never reach this page, a public repo, or a screenshot. Before any restore, REWIND re-reads the live routine and stops if it changed since the preview.</p>
+      <p class="muted small">OAuth runs server-side on the live REWIND backend. Tokens never reach this page, a public repo, or a screenshot. A restore preview re-reads the live routine and shows the exact payload approving would write; nothing writes until you approve. If you edit a routine in Hevy after previewing, preview again before approving.</p>
       <div class="row">
         <a class="btn" id="connectBtn" href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/auth/start">Connect with Hevy</a>
         <a class="btn secondary" href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/app">Open live app</a>
@@ -151,9 +151,10 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
     <div class="card">
       <h2 style="margin-top:0">Privacy, in plain words</h2>
       <p class="muted">Snapshots exist for one purpose: giving your routine back. They are shown only to you, never sold, never used to train a model, never combined with other users, and never turned into a leaderboard.</p>
-      <div class="diffrow"><b>Retention</b><span>until you delete a snapshot or disconnect</span></div>
-      <div class="diffrow"><b>Disconnect</b><span>access ends; snapshots deleted without undue delay</span></div>
-      <div class="diffrow"><b>Export</b><span>download your snapshots as JSON any time</span></div>
+      <div class="diffrow"><b>Retention</b><span>100 most recent versions per routine; older versions pruned automatically</span></div>
+      <div class="diffrow"><b>Disconnect</b><span>deletes tokens + all snapshots immediately (no per-snapshot delete)</span></div>
+      <div class="diffrow"><b>Export</b><span>download your snapshots as JSON while connected</span></div>
+      <div class="diffrow"><b>Privacy notice</b><span><a href="https://abditjikahuripan.github.io/rewind-hevy/privacy.html">abditjikahuripan.github.io/rewind-hevy/privacy.html</a></span></div>
       <div class="row" style="margin-top:14px">
         <button class="btn secondary" id="exportBtn">Export demo snapshots</button>
         <button class="btn danger" id="deleteBtn">Delete demo data</button>
@@ -167,7 +168,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
   REWIND is an independent companion for Hevy, not operated or endorsed by Hevy. Demo data on this page is sample data.
   Live app: <a href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/app">rewind-hevy-backend.muhammadabdillah825.workers.dev/app</a> ·
   Connect: <a href="https://rewind-hevy-backend.muhammadabdillah825.workers.dev/auth/start">/auth/start</a>.
-  Built for Hevy Labs — Best Utility. Restore always previews the exact change and waits for your approval.
+  Built for Hevy Labs — Best Utility. Restore previews the exact payload and waits for your approval. Privacy: <a href="https://abditjikahuripan.github.io/rewind-hevy/privacy.html">privacy notice</a>.
 </footer>
 </div>
 
@@ -177,7 +178,7 @@ const ex=(name,sets,reps,kg,rest)=>({name,sets,reps,kg,rest});
 let routines=[
  {id:'push',name:'Push Day',folder:'Upper / Lower',versions:[
   {id:'push-v6',label:'v6 · Current',when:'Today 07:12',note:'Bench top set moved to 102.5 kg. Incline DB added back.',exercises:[ex('Barbell Bench Press',4,'6',102.5,'3:00'),ex('Incline DB Press',3,'10',34,'2:00'),ex('Seated Shoulder Press',3,'8',52,'2:00'),ex('Cable Lateral Raise',4,'15',12.5,'1:00'),ex('Rope Pushdown',3,'12',27.5,'1:30')]},
-  {id:'push-v5',label:'v5 · Before deload',when:'Mon 18:40',note:'Named snapshot taken before deload week.',named:true,exercises:[ex('Barbell Bench Press',4,'6',100,'3:00'),ex('Seated Shoulder Press',3,'8',50,'2:00'),ex('Cable Lateral Raise',3,'15',12.5,'1:00'),ex('Rope Pushdown',3,'12',25,'1:30')]},
+  {id:'push-v5',label:'v5',when:'Mon 18:40',note:'Version from before deload week.',exercises:[ex('Barbell Bench Press',4,'6',100,'3:00'),ex('Seated Shoulder Press',3,'8',50,'2:00'),ex('Cable Lateral Raise',3,'15',12.5,'1:00'),ex('Rope Pushdown',3,'12',25,'1:30')]},
   {id:'push-v4',label:'v4',when:'Last Thu 07:05',note:'Lateral raise rest cut from 1:30 to 1:00.',exercises:[ex('Barbell Bench Press',4,'6',100,'3:00'),ex('Seated Shoulder Press',3,'8',50,'2:00'),ex('Cable Lateral Raise',3,'15',12.5,'1:30'),ex('Rope Pushdown',3,'12',25,'1:30')]},
   {id:'push-v3',label:'v3',when:'12 Dec 07:20',note:'Pushdown swapped in for dips (shoulder).',exercises:[ex('Barbell Bench Press',4,'5',97.5,'3:00'),ex('Seated Shoulder Press',3,'8',47.5,'2:00'),ex('Cable Lateral Raise',3,'12',10,'1:30'),ex('Parallel Bar Dip',3,'10',0,'2:00')]},
   {id:'push-v2',label:'v2',when:'28 Nov 07:11',note:'Bench volume up: 3 → 4 sets.',exercises:[ex('Barbell Bench Press',3,'5',95,'3:00'),ex('Seated Shoulder Press',3,'8',45,'2:00'),ex('Cable Lateral Raise',3,'12',10,'1:30'),ex('Parallel Bar Dip',3,'8',0,'2:00')]},
@@ -190,7 +191,7 @@ let routines=[
  ]},
  {id:'legs',name:'Leg Day',folder:'Upper / Lower',versions:[
   {id:'legs-v4',label:'v4 · Current',when:'Sat 09:14',note:'Squat 140 kg × 5, RDL added.',exercises:[ex('Barbell Squat',4,'5',140,'3:30'),ex('Romanian Deadlift',3,'8',110,'2:30'),ex('Leg Press',3,'12',220,'2:00'),ex('Standing Calf Raise',4,'12',90,'1:00')]},
-  {id:'legs-v3',label:'v3 · Meet prep wk1',when:'2 Dec 09:02',note:'Named snapshot at meet-prep start.',named:true,exercises:[ex('Barbell Squat',4,'5',132.5,'3:30'),ex('Leg Press',3,'12',200,'2:00'),ex('Standing Calf Raise',4,'12',80,'1:00')]},
+  {id:'legs-v3',label:'v3',when:'2 Dec 09:02',note:'Version from meet-prep week 1.',exercises:[ex('Barbell Squat',4,'5',132.5,'3:30'),ex('Leg Press',3,'12',200,'2:00'),ex('Standing Calf Raise',4,'12',80,'1:00')]},
   {id:'legs-v2',label:'v2',when:'20 Nov 09:20',note:'Calf raise volume up.',exercises:[ex('Barbell Squat',4,'5',125,'3:00'),ex('Leg Press',3,'10',190,'2:00'),ex('Standing Calf Raise',3,'12',75,'1:00')]},
   {id:'legs-v1',label:'v1 · First snapshot',when:'16 Nov 09:05',note:'First protected version.',exercises:[ex('Barbell Squat',3,'5',120,'3:00'),ex('Leg Press',3,'10',180,'2:00')]}
  ]}
@@ -234,7 +235,7 @@ function renderTimeline(){
   $('#timelineTitle').textContent=`${r.name} — version timeline`;
   $('#versionList').innerHTML=r.versions.map((v,i)=>`
    <div class="version ${i===0?'current':''}">
-     <h3>${v.label}${i===0?'<span class="tag now">live now</span>':''}${v.named?'<span class="tag">named</span>':''}</h3>
+     <h3>${v.label}${i===0?'<span class="tag now">live now</span>':''}</h3>
      <p>${v.when} · ${v.exercises.length} exercises · ${v.note}</p>
      <div class="row">
        <button class="btn secondary" data-diff="${v.id}">See exact diff</button>
@@ -255,7 +256,7 @@ function renderRestore(){
   const v=version(),c=current(),rows=diffRows(c,v);
   if(v.id===c.id){$('#restoreBody').innerHTML='<div class="notice ok">This version is already live. Pick an older version in the timeline to preview a restore.</div>';return;}
   $('#restoreBody').innerHTML=`
-   <div class="notice">Preview only. REWIND re-reads the live routine first and stops if it changed since this preview. Your current version is snapshotted before anything writes, so undo always exists.</div>
+   <div class="notice">Preview only — nothing has been written. Approving writes exactly the routine below. If you edit this routine in Hevy after previewing, preview again before approving. Your current version is snapshotted before anything writes, so you can undo by restoring it.</div>
    <h3>${routine().name}: live now → ${v.label} (${v.when})</h3>
    ${rows.length?rows.map(r=>`<div class="diffrow"><div><span class="${r.kind}">${r.label}</span> <b>${r.text}</b></div><span>${r.detail}</span></div>`).join(''):'<p class="muted">No exercise differences.</p>'}
    <h3>Exact routine that will be written</h3>
@@ -310,9 +311,9 @@ $('#breakBtn').onclick=()=>{
 };
 $('#snapshotBtn').onclick=()=>{
   const r=routine();const copy=JSON.parse(JSON.stringify(current()));
-  copy.id=r.id+'-snap-'+Date.now();copy.label='Named snapshot · Just now';copy.when='Just now';copy.named=true;copy.note='Snapshot you took on purpose.';
+  copy.id=r.id+'-snap-'+Date.now();copy.label='Snapshot · Just now';copy.when='Just now';copy.note='Snapshot check you ran on purpose (demo).';
   r.versions.splice(1,0,copy);
-  $('#heroStatus').textContent=`Snapshot saved for ${r.name}. It sits under the live version in the timeline, ready to restore.`;
+  $('#heroStatus').textContent=`Snapshot saved for ${r.name} in this demo. In the live app, Snapshot now runs a check and stores a new version only if the routine changed.`;
   showTab('timeline');renderAll();
 };
 // Connect is a plain link to the live backend /auth/start — no account,
@@ -327,7 +328,7 @@ $('#deleteBtn').onclick=()=>{
   activity=[];restores=0;broken=false;selectedRoutine='push';selectedVersion='push-v5';
   $('#search').value='';
   $('#heroStatus').textContent='Live backend is up; this page is sample data only. Nothing here touches a real Hevy account — use the live app above for your own routines.';
-  $('#privacyStatus').textContent='Demo data deleted and reset to the original sample. In the connected app, disconnect deletes snapshots from active systems without undue delay.';
+  $('#privacyStatus').textContent='Demo data deleted and reset to the original sample. In the connected app, disconnect deletes tokens and all snapshots immediately.';
   renderAll();
 };
 renderAll();
