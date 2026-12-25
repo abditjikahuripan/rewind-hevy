@@ -22,11 +22,17 @@ const userKey = async (uid) => 'user:' + await sha256(uid);
 async function loadUser(env, uid) { const v = await env.REWIND_KV.get(await userKey(uid)); return v ? JSON.parse(v) : null; }
 async function saveUser(env, uid, rec) { await env.REWIND_KV.put(await userKey(uid), JSON.stringify(rec)); }
 async function tokenRequest(env, fields) {
+  // Trim env values: a pasted secret with trailing newline/space fails client auth (401)
+  // even though the registered secret is correct. Values themselves are never logged.
   const res = await fetch(env.HEVY_TOKEN_URL || 'https://hevy.com/api/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ ...fields, client_id: env.HEVY_CLIENT_ID, client_secret: env.HEVY_CLIENT_SECRET }),
+    body: new URLSearchParams({ ...fields, client_id: (env.HEVY_CLIENT_ID || '').trim(), client_secret: (env.HEVY_CLIENT_SECRET || '').trim() }),
   });
-  if (!res.ok) throw new Error(`token request failed (${res.status})`);
+  if (!res.ok) {
+    let detail = '';
+    try { const e = await res.json(); detail = String(e.error_description || e.error || '').slice(0, 120); } catch {}
+    throw new Error(`token request failed (${res.status})${detail ? ': ' + detail : ''}`);
+  }
   return res.json();
 }
 async function hevyFetch(env, token, method, p, body) {
@@ -105,7 +111,8 @@ export default {
         if (!code || !issued || Date.now() - Number(issued) > 600_000) return json(400, { error: 'invalid or expired state/code' });
         await env.REWIND_KV.delete('state:' + state);
         if (!env.HEVY_CLIENT_SECRET || !env.REWIND_ENC_KEY) return json(503, { error: 'backend secret not configured yet' });
-        const t = await tokenRequest(env, { grant_type: 'authorization_code', code });
+        // redirect_uri identical to authorize step (RFC 6749 §4.1.3: required when sent there)
+        const t = await tokenRequest(env, { grant_type: 'authorization_code', code, redirect_uri: (env.HEVY_REDIRECT_URI || '').trim() });
         const uid = t.user_id || t.username;
         await saveUser(env, uid, { uid, connected_at: new Date().toISOString(), versions: {},
           tokens: await encrypt(env, JSON.stringify({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + t.expires_in * 1000 })) });
