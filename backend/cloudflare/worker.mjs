@@ -40,7 +40,17 @@ async function hevyFetch(env, token, method, p, body) {
     method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(`Hevy API ${method} ${p} -> ${res.status}`);
+  if (!res.ok) {
+    // Surface upstream detail (sanitized, capped) so failures are diagnosable,
+    // never a blind status. Strip anything token/secret-shaped just in case.
+    let detail = '';
+    try {
+      const e = await res.json();
+      detail = String(e.error_description || e.error || e.message || '')
+        .replace(/[A-Za-z0-9_-]{32,}/g, '[redacted]').slice(0, 120);
+    } catch {}
+    throw new Error(`Hevy API ${method} ${p} -> ${res.status}${detail ? ': ' + detail : ''}`);
+  }
   return res.status === 204 ? null : res.json();
 }
 async function freshToken(env, uid) {
@@ -56,8 +66,18 @@ async function freshToken(env, uid) {
 async function snapshotUser(env, uid, reason = 'poll') {
   const token = await freshToken(env, uid);
   const rec = await loadUser(env, uid);
-  const list = await hevyFetch(env, token, 'GET', '/v1/routines?page=1&pageSize=100');
-  const routines = list.routines || list || [];
+  // Hevy docs: GET /v1/routines page>=1, pageSize max 10 (100 -> 400
+  // "pageSize must be less than or equal to 10"), response
+  // {page, page_count, routines[]}. Page through all of them; an account
+  // with no routines returns an empty array, which is a valid snapshot.
+  const routines = [];
+  for (let page = 1; ; page++) {
+    const list = await hevyFetch(env, token, 'GET', `/v1/routines?page=${page}&pageSize=10`);
+    const batch = Array.isArray(list) ? list : (list.routines || []);
+    routines.push(...batch);
+    const pageCount = Number(list?.page_count) || 1;
+    if (page >= pageCount || batch.length === 0) break;
+  }
   let added = 0; rec.versions = rec.versions || {};
   for (const r of routines) {
     const h = await sha256(JSON.stringify(r));
