@@ -46,8 +46,9 @@ async function hevyFetch(env, token, method, p, body) {
     let detail = '';
     try {
       const e = await res.json();
-      detail = String(e.error_description || e.error || e.message || '')
-        .replace(/[A-Za-z0-9_-]{32,}/g, '[redacted]').slice(0, 120);
+      const raw = e.error_description || e.error || e.message || e;
+      detail = String(typeof raw === 'string' ? raw : JSON.stringify(raw))
+        .replace(/[A-Za-z0-9_-]{32,}/g, '[redacted]').slice(0, 200);
     } catch {}
     throw new Error(`Hevy API ${method} ${p} -> ${res.status}${detail ? ': ' + detail : ''}`);
   }
@@ -92,15 +93,55 @@ async function snapshotUser(env, uid, reason = 'poll') {
   if (added || reason !== 'poll') await saveUser(env, uid, rec); // KV free: 1,000 writes/day — hash-gate writes too
   return added;
 }
+// PUT /v1/routines/{id} write schema (Hevy OpenAPI PutRoutinesRequestBody /
+// PutRoutinesRequestExercise / PutRoutinesRequestSet, checked 2026-12-25):
+//   routine:  title, folder_id, notes, exercises
+//   exercise: exercise_template_id, superset_id, rest_seconds, notes, sets
+//   set:      type, weight_kg, reps, distance_meters, duration_seconds,
+//             custom_metric, rep_range{start,end}
+// Reads carry extra keys (routine id/index/created_at/updated_at, exercise
+// index/title, set index/rpe) and the write schema REJECTS unrecognized keys
+// with 400 — a stored read object can never be PUT back verbatim. Rebuild the
+// payload from this allowlist only (denylist would break on the next read-only
+// field Hevy adds). Live quirks on top of the spec: rep_range:null is a 400
+// despite nullable (omit the key), rest_seconds can read back as a string
+// (spec: integer), older reads name the superset field supersets_id.
+const pick = (src, keys) => Object.fromEntries(keys.filter(k => src && k in src).map(k => [k, src[k]]));
+const byIndex = (a, b) => (Number(a?.index) || 0) - (Number(b?.index) || 0);
+const asInt = (v) => v === null || v === undefined || v === '' ? null : Math.trunc(Number(v));
+function toPutSet(s) {
+  const out = pick(s, ['type', 'weight_kg', 'custom_metric']);
+  for (const k of ['reps', 'distance_meters', 'duration_seconds']) if (k in (s || {})) out[k] = asInt(s[k]);
+  const rr = s?.rep_range;
+  if (rr && (rr.start !== null && rr.start !== undefined || rr.end !== null && rr.end !== undefined))
+    out.rep_range = { start: rr.start ?? null, end: rr.end ?? null };
+  return out;
+}
+function toPutExercise(e) {
+  const out = pick(e, ['exercise_template_id', 'notes']);
+  const superset = e?.superset_id !== undefined ? e.superset_id : e?.supersets_id;
+  if (superset !== undefined) out.superset_id = superset === null ? null : asInt(superset);
+  if (e && 'rest_seconds' in e) out.rest_seconds = asInt(e.rest_seconds);
+  out.sets = [...(e?.sets || [])].sort(byIndex).map(toPutSet);
+  return out;
+}
+function toPutRoutinePayload(stored) {
+  const r = stored?.routine && typeof stored.routine === 'object' ? stored.routine : (stored || {});
+  const routine = pick(r, ['title', 'folder_id', 'notes']);
+  routine.exercises = [...(r.exercises || [])].sort(byIndex).map(toPutExercise);
+  return { routine };
+}
 async function restoreVersion(env, uid, routineId, versionId, previewOnly) {
   const token = await freshToken(env, uid);
   const rec = await loadUser(env, uid);
   const version = (rec.versions?.[routineId] || []).find(v => v.id === versionId);
   if (!version) throw new Error('version not found');
   const current = await hevyFetch(env, token, 'GET', `/v1/routines/${routineId}`);
-  if (previewOnly) return { current, payload: version.routine, changed: await sha256(JSON.stringify(current)) !== version.hash };
+  // Preview shows the EXACT payload the PUT will write — allowlisted, stripped.
+  const payload = toPutRoutinePayload(version.routine);
+  if (previewOnly) return { current, payload, changed: JSON.stringify(toPutRoutinePayload(current)) !== JSON.stringify(payload) };
   await snapshotUser(env, uid, 'pre-restore-undo');
-  const result = await hevyFetch(env, token, 'PUT', `/v1/routines/${routineId}`, { routine: version.routine });
+  const result = await hevyFetch(env, token, 'PUT', `/v1/routines/${routineId}`, payload);
   await snapshotUser(env, uid, 'post-restore');
   return result;
 }
