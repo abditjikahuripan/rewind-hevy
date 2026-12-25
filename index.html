@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REWIND for Hevy — Routine Time Machine</title>
+<meta name="description" content="Hevy keeps no earlier version of a routine. REWIND snapshots every routine, shows exactly what changed, and restores any version with one approved tap.">
+<style>
+:root{--bg:#0b0f14;--panel:#121922;--panel2:#182230;--line:#243144;--text:#eef4fb;--muted:#9db0c4;--accent:#7ee787;--accent2:#58a6ff;--warn:#ffb86b;--danger:#ff7b72;--radius:16px}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#17351f 0,transparent 55%),radial-gradient(800px 450px at 0% 0%,#12283f 0,transparent 50%),var(--bg);color:var(--text)}
+a{color:var(--accent2)}button{font:inherit;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 56px}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 0 18px}
+.logo{display:flex;align-items:center;gap:12px}.mark{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#2ea043);display:grid;place-items:center;color:#06210f;font-weight:900;font-size:22px}
+.logo b{font-size:24px;letter-spacing:.14em}.logo small{display:block;color:var(--muted);letter-spacing:.02em;font-weight:500}
+.pill{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:13px}
+.pill strong{color:var(--accent)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:stretch;margin:8px 0 18px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.hero h1{font-size:clamp(30px,4.6vw,52px);line-height:1.04;margin:0 0 14px}
+.hero h1 em{color:var(--accent);font-style:normal}
+.hero p{color:var(--muted);font-size:17px;line-height:1.55;margin:0 0 18px}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:800;background:var(--accent);color:#06210f}
+.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:#3a1d1d;color:var(--danger);border:1px solid #6e2b2b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-content:start}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stat b{font-size:30px;display:block}.stat span{color:var(--muted);font-size:13px;line-height:1.35;display:block}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.tab{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-weight:700}
+.tab[aria-selected="true"]{background:var(--accent);color:#06210f;border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+.routine{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:15px;margin-bottom:10px}
+.routine[aria-pressed="true"]{border-color:var(--accent);background:#14251a}
+.routine b{display:block;font-size:16px}.routine span{color:var(--muted);font-size:13px}
+.version{border-left:3px solid var(--line);padding:4px 0 14px 16px;position:relative}
+.version:before{content:"";position:absolute;left:-8px;top:8px;width:13px;height:13px;border-radius:50%;background:var(--panel2);border:2px solid var(--muted)}
+.version.current:before{background:var(--accent);border-color:var(--accent)}
+.version h3{margin:0 0 4px;font-size:16px}.version p{margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.45}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 8px;background:#1d2b3d;color:var(--accent2);margin-left:6px;vertical-align:2px}
+.tag.now{background:#17351f;color:var(--accent)}
+.diffrow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.diffrow:last-child{border-bottom:0}.diffrow span{color:var(--muted);text-align:right}
+.add{color:var(--accent);font-weight:800}.remove{color:var(--danger);font-weight:800}.change{color:var(--warn);font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.notice{border:1px solid #6e532b;background:#2a2113;color:#ffd9a0;border-radius:12px;padding:13px 15px;line-height:1.5;font-size:14px}
+.ok{border-color:#245c36;background:#10251a;color:#b7f0c2}
+input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px 14px;font:inherit}
+label{font-size:13px;color:var(--muted);display:block;margin:0 0 7px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted);line-height:1.55}.small{font-size:13px}
+footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
+[hidden]{display:none!important}
+@media(max-width:820px){.hero,.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:23px}}
+@media(max-width:520px){.stats{grid-template-columns:1fr 1fr 1fr}.card{padding:17px}.hero p{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo"><div class="mark" aria-hidden="true">↺</div><div><b>REWIND</b><small>for Hevy · Routine Time Machine</small></div></div>
+  <div class="pill"><strong>Demo mode</strong> · sample data, no account needed</div>
+</header>
+
+<section class="hero">
+  <div class="card">
+    <h1>Hevy keeps no earlier version of your routine. <em>REWIND does.</em></h1>
+    <p>Snapshot every routine, see exactly what changed, and restore any version with one approved tap. Break the sample below — then bring it back in ten seconds.</p>
+    <div class="row">
+      <button class="btn" id="breakBtn">💥 Break my Push Day</button>
+      <button class="btn secondary" id="snapshotBtn">＋ Snapshot now</button>
+    </div>
+    <p class="muted small" id="heroStatus" role="status">Sample data is labelled demo data. Nothing here touches a real Hevy account.</p>
+  </div>
+  <div class="stats" aria-label="Protection summary">
+    <div class="stat"><b id="statVersions">0</b><span>versions protected in this demo</span></div>
+    <div class="stat"><b id="statChanges">0</b><span>exact changes tracked, set by set</span></div>
+    <div class="stat"><b id="statRestores">0</b><span>restores approved by you</span></div>
+  </div>
+</section>
+
+<nav class="tabs" role="tablist" aria-label="REWIND sections">
+  <button class="tab" role="tab" aria-selected="true" data-tab="timeline">Timeline</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="diff">Diff</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="restore">Restore preview</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="activity">Activity &amp; undo</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="connect">Connect &amp; privacy</button>
+</nav>
+
+<section id="tab-timeline">
+  <div class="grid">
+    <div>
+      <label for="search">Find a routine</label>
+      <input type="text" id="search" placeholder="Search Push, Pull, Legs…">
+      <div style="height:12px"></div>
+      <div id="routineList"></div>
+      <p class="muted small" id="emptyRoutines" hidden>No routine matches that search. Clear it to see your protected routines again.</p>
+    </div>
+    <div class="card">
+      <h2 id="timelineTitle" style="margin-top:0">Push Day — version timeline</h2>
+      <p class="muted" id="timelineSub">Every save becomes a version. Nothing is overwritten silently.</p>
+      <div id="versionList"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-diff" hidden>
+  <div class="card">
+    <h2 style="margin-top:0" id="diffTitle">What changed?</h2>
+    <p class="muted" id="diffSub"></p>
+    <div id="diffList"></div>
+  </div>
+</section>
+
+<section id="tab-restore" hidden>
+  <div class="card">
+    <h2 style="margin-top:0">Restore preview — nothing writes without your approval</h2>
+    <div id="restoreBody"></div>
+  </div>
+</section>
+
+<section id="tab-activity" hidden>
+  <div class="card">
+    <h2 style="margin-top:0">Activity &amp; undo log</h2>
+    <p class="muted">Every restore is logged with the version it replaced. Undo puts that version back — also only after your tap.</p>
+    <div id="activityList"><p class="muted">No restores yet. Break the sample Push Day, then restore it from the timeline.</p></div>
+  </div>
+</section>
+
+<section id="tab-connect" hidden>
+  <div class="grid">
+    <div class="card">
+      <h2 style="margin-top:0">Connect Hevy</h2>
+      <p class="muted">REWIND asks for the smallest access that can do the job:</p>
+      <div class="diffrow"><b>modify-routine</b><span>read routines, restore a version you approve</span></div>
+      <div class="diffrow"><b>read-exercise</b><span>exercise names for readable diffs</span></div>
+      <div class="diffrow"><b>Not requested</b><span>no workouts · no body data · no profile</span></div>
+      <p class="muted small">OAuth runs server-side. Tokens never reach this page, a public repo, or a screenshot. Before any restore, REWIND re-reads the live routine and stops if it changed since the preview.</p>
+      <button class="btn" id="connectBtn">Connect with Hevy</button>
+      <p class="muted small" id="connectStatus" role="status">Demo build: connect opens after the developer app is registered. The demo above is fully usable without an account.</p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Privacy, in plain words</h2>
+      <p class="muted">Snapshots exist for one purpose: giving your routine back. They are shown only to you, never sold, never used to train a model, never combined with other users, and never turned into a leaderboard.</p>
+      <div class="diffrow"><b>Retention</b><span>until you delete a snapshot or disconnect</span></div>
+      <div class="diffrow"><b>Disconnect</b><span>access ends; snapshots deleted without undue delay</span></div>
+      <div class="diffrow"><b>Export</b><span>download your snapshots as JSON any time</span></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn secondary" id="exportBtn">Export demo snapshots</button>
+        <button class="btn danger" id="deleteBtn">Delete demo data</button>
+      </div>
+      <p class="muted small" id="privacyStatus" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  REWIND is an independent companion for Hevy, not operated or endorsed by Hevy. Demo data on this page is sample data.
+  Built for Hevy Labs — Best Utility. Restore always previews the exact change and waits for your approval.
+</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const ex=(name,sets,reps,kg,rest)=>({name,sets,reps,kg,rest});
+let routines=[
+ {id:'push',name:'Push Day',folder:'Upper / Lower',versions:[
+  {id:'push-v6',label:'v6 · Current',when:'Today 07:12',note:'Bench top set moved to 102.5 kg. Incline DB added back.',exercises:[ex('Barbell Bench Press',4,'6',102.5,'3:00'),ex('Incline DB Press',3,'10',34,'2:00'),ex('Seated Shoulder Press',3,'8',52,'2:00'),ex('Cable Lateral Raise',4,'15',12.5,'1:00'),ex('Rope Pushdown',3,'12',27.5,'1:30')]},
+  {id:'push-v5',label:'v5 · Before deload',when:'Mon 18:40',note:'Named snapshot taken before deload week.',named:true,exercises:[ex('Barbell Bench Press',4,'6',100,'3:00'),ex('Seated Shoulder Press',3,'8',50,'2:00'),ex('Cable Lateral Raise',3,'15',12.5,'1:00'),ex('Rope Pushdown',3,'12',25,'1:30')]},
+  {id:'push-v4',label:'v4',when:'Last Thu 07:05',note:'Lateral raise rest cut from 1:30 to 1:00.',exercises:[ex('Barbell Bench Press',4,'6',100,'3:00'),ex('Seated Shoulder Press',3,'8',50,'2:00'),ex('Cable Lateral Raise',3,'15',12.5,'1:30'),ex('Rope Pushdown',3,'12',25,'1:30')]},
+  {id:'push-v3',label:'v3',when:'12 Dec 07:20',note:'Pushdown swapped in for dips (shoulder).',exercises:[ex('Barbell Bench Press',4,'5',97.5,'3:00'),ex('Seated Shoulder Press',3,'8',47.5,'2:00'),ex('Cable Lateral Raise',3,'12',10,'1:30'),ex('Parallel Bar Dip',3,'10',0,'2:00')]},
+  {id:'push-v2',label:'v2',when:'28 Nov 07:11',note:'Bench volume up: 3 → 4 sets.',exercises:[ex('Barbell Bench Press',3,'5',95,'3:00'),ex('Seated Shoulder Press',3,'8',45,'2:00'),ex('Cable Lateral Raise',3,'12',10,'1:30'),ex('Parallel Bar Dip',3,'8',0,'2:00')]},
+  {id:'push-v1',label:'v1 · First snapshot',when:'14 Nov 07:02',note:'The routine as REWIND first saw it.',exercises:[ex('Barbell Bench Press',3,'5',90,'3:00'),ex('Seated Shoulder Press',3,'8',42.5,'2:00'),ex('Cable Lateral Raise',2,'12',7.5,'1:30')]}
+ ]},
+ {id:'pull',name:'Pull Day',folder:'Upper / Lower',versions:[
+  {id:'pull-v3',label:'v3 · Current',when:'Yesterday 18:22',note:'Deadlift top set 180 kg × 3.',exercises:[ex('Deadlift',3,'3',180,'4:00'),ex('Chest-Supported Row',4,'10',70,'2:00'),ex('Lat Pulldown',3,'12',65,'1:30'),ex('Incline DB Curl',3,'12',14,'1:00')]},
+  {id:'pull-v2',label:'v2',when:'9 Dec 18:15',note:'Row swapped from barbell to chest-supported.',exercises:[ex('Deadlift',3,'3',172.5,'4:00'),ex('Barbell Row',4,'8',80,'2:00'),ex('Lat Pulldown',3,'12',60,'1:30'),ex('Incline DB Curl',3,'10',12,'1:00')]},
+  {id:'pull-v1',label:'v1 · First snapshot',when:'15 Nov 18:30',note:'First protected version.',exercises:[ex('Deadlift',3,'5',160,'4:00'),ex('Barbell Row',3,'8',70,'2:00'),ex('Lat Pulldown',3,'10',55,'1:30')]}
+ ]},
+ {id:'legs',name:'Leg Day',folder:'Upper / Lower',versions:[
+  {id:'legs-v4',label:'v4 · Current',when:'Sat 09:14',note:'Squat 140 kg × 5, RDL added.',exercises:[ex('Barbell Squat',4,'5',140,'3:30'),ex('Romanian Deadlift',3,'8',110,'2:30'),ex('Leg Press',3,'12',220,'2:00'),ex('Standing Calf Raise',4,'12',90,'1:00')]},
+  {id:'legs-v3',label:'v3 · Meet prep wk1',when:'2 Dec 09:02',note:'Named snapshot at meet-prep start.',named:true,exercises:[ex('Barbell Squat',4,'5',132.5,'3:30'),ex('Leg Press',3,'12',200,'2:00'),ex('Standing Calf Raise',4,'12',80,'1:00')]},
+  {id:'legs-v2',label:'v2',when:'20 Nov 09:20',note:'Calf raise volume up.',exercises:[ex('Barbell Squat',4,'5',125,'3:00'),ex('Leg Press',3,'10',190,'2:00'),ex('Standing Calf Raise',3,'12',75,'1:00')]},
+  {id:'legs-v1',label:'v1 · First snapshot',when:'16 Nov 09:05',note:'First protected version.',exercises:[ex('Barbell Squat',3,'5',120,'3:00'),ex('Leg Press',3,'10',180,'2:00')]}
+ ]}
+];
+const INITIAL=JSON.parse(JSON.stringify(routines));
+let selectedRoutine='push', selectedVersion='push-v5', activity=[], restores=0, broken=false;
+const routine=()=>routines.find(r=>r.id===selectedRoutine);
+const version=()=>routine().versions.find(v=>v.id===selectedVersion)||routine().versions[1]||routine().versions[0];
+const current=()=>routine().versions[0];
+const fmtKg=kg=>kg===0?'bodyweight':kg+' kg';
+
+function diffRows(from,to){
+  const rows=[];const a=new Map(from.exercises.map(e=>[e.name,e]));const b=new Map(to.exercises.map(e=>[e.name,e]));
+  for(const [name,e] of b){ if(!a.has(name)) rows.push({kind:'add',label:'＋ Added',text:name,detail:`${e.sets} × ${e.reps} · ${fmtKg(e.kg)} · rest ${e.rest}`}); }
+  for(const [name,e] of a){ if(!b.has(name)) rows.push({kind:'remove',label:'－ Removed',text:name,detail:`was ${e.sets} × ${e.reps} · ${fmtKg(e.kg)} · rest ${e.rest}`}); }
+  for(const [name,e] of b){ const o=a.get(name); if(!o) continue;
+    const parts=[];
+    if(o.sets!==e.sets)parts.push(`sets ${o.sets} → ${e.sets}`);
+    if(o.reps!==e.reps)parts.push(`reps ${o.reps} → ${e.reps}`);
+    if(o.kg!==e.kg)parts.push(`${fmtKg(o.kg)} → ${fmtKg(e.kg)}`);
+    if(o.rest!==e.rest)parts.push(`rest ${o.rest} → ${e.rest}`);
+    if(parts.length)rows.push({kind:'change',label:'~ Changed',text:name,detail:parts.join(' · ')});
+  }
+  return rows;
+}
+function totalChanges(){let n=0;for(const r of routines)for(let i=0;i<r.versions.length-1;i++)n+=diffRows(r.versions[i+1],r.versions[i]).length;return n;}
+function renderStats(){
+  $('#statVersions').textContent=routines.reduce((n,r)=>n+r.versions.length,0);
+  $('#statChanges').textContent=totalChanges();
+  $('#statRestores').textContent=restores;
+}
+function renderRoutines(){
+  const q=$('#search').value.trim().toLowerCase();
+  const list=routines.filter(r=>r.name.toLowerCase().includes(q));
+  $('#routineList').innerHTML=list.map(r=>`<button class="routine" data-routine="${r.id}" aria-pressed="${r.id===selectedRoutine}"><b>${r.name}</b><span>${r.folder} · ${r.versions.length} versions protected · current ${r.versions[0].exercises.length} exercises</span></button>`).join('');
+  $('#emptyRoutines').hidden=list.length>0;
+  document.querySelectorAll('[data-routine]').forEach(b=>b.onclick=()=>{selectedRoutine=b.dataset.routine;selectedVersion=routine().versions[1]?.id||routine().versions[0].id;renderAll();});
+}
+function renderTimeline(){
+  const r=routine();
+  $('#timelineTitle').textContent=`${r.name} — version timeline`;
+  $('#versionList').innerHTML=r.versions.map((v,i)=>`
+   <div class="version ${i===0?'current':''}">
+     <h3>${v.label}${i===0?'<span class="tag now">live now</span>':''}${v.named?'<span class="tag">named</span>':''}</h3>
+     <p>${v.when} · ${v.exercises.length} exercises · ${v.note}</p>
+     <div class="row">
+       <button class="btn secondary" data-diff="${v.id}">See exact diff</button>
+       ${i===0?'<button class="btn secondary" disabled>Already live</button>':`<button class="btn" data-restore="${v.id}">Restore this version</button>`}
+     </div>
+   </div>`).join('');
+  document.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{selectedVersion=b.dataset.diff;showTab('diff');renderAll();});
+  document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{selectedVersion=b.dataset.restore;showTab('restore');renderAll();});
+}
+function renderDiff(){
+  const v=version(),c=current();
+  $('#diffTitle').textContent=`${routine().name}: ${v.label} → live now`;
+  const rows=diffRows(v,c);
+  $('#diffSub').textContent=v.id===c.id?'This is the live version. Pick an older version in the timeline to compare.':`${rows.length} exact change${rows.length===1?'':'s'} between this version and what is live now. No vibes — every set, rep, kilo and rest timer.`;
+  $('#diffList').innerHTML=rows.length?rows.map(r=>`<div class="diffrow"><div><span class="${r.kind}">${r.label}</span> <b>${r.text}</b></div><span>${r.detail}</span></div>`).join(''):'<p class="muted">No differences. This version and the live routine match exercise for exercise.</p>';
+}
+function renderRestore(){
+  const v=version(),c=current(),rows=diffRows(c,v);
+  if(v.id===c.id){$('#restoreBody').innerHTML='<div class="notice ok">This version is already live. Pick an older version in the timeline to preview a restore.</div>';return;}
+  $('#restoreBody').innerHTML=`
+   <div class="notice">Preview only. REWIND re-reads the live routine first and stops if it changed since this preview. Your current version is snapshotted before anything writes, so undo always exists.</div>
+   <h3>${routine().name}: live now → ${v.label} (${v.when})</h3>
+   ${rows.length?rows.map(r=>`<div class="diffrow"><div><span class="${r.kind}">${r.label}</span> <b>${r.text}</b></div><span>${r.detail}</span></div>`).join(''):'<p class="muted">No exercise differences.</p>'}
+   <h3>Exact routine that will be written</h3>
+   <table><thead><tr><th>Exercise</th><th>Sets × reps</th><th>Weight</th><th>Rest</th></tr></thead>
+   <tbody>${v.exercises.map(e=>`<tr><td>${e.name}</td><td>${e.sets} × ${e.reps}</td><td>${fmtKg(e.kg)}</td><td>${e.rest}</td></tr>`).join('')}</tbody></table>
+   <div class="row" style="margin-top:16px">
+     <button class="btn" id="approveRestore">✓ Approve restore</button>
+     <button class="btn secondary" id="cancelRestore">Cancel — write nothing</button>
+   </div>
+   <p class="muted small" id="restoreStatus" role="status"></p>`;
+  $('#cancelRestore').onclick=()=>{$('#restoreStatus').textContent='Cancelled. Nothing was written.';};
+  $('#approveRestore').onclick=()=>{
+    const replaced=JSON.parse(JSON.stringify(c));
+    const restored=JSON.parse(JSON.stringify(v));
+    restored.id=v.id+'-restored-'+Date.now();
+    restored.label='Restored · '+v.label.replace(/^v\d+ · /,'');
+    restored.when='Just now';restored.note='Restored by your approval. Previous live version kept for undo.';
+    routine().versions.unshift(restored);
+    activity.unshift({id:Date.now(),text:`${routine().name} restored to ${v.label}. Replaced version kept for undo.`,routineId:routine().id,replaced});
+    restores++;broken=false;selectedVersion=routine().versions[1]?.id;
+    $('#heroStatus').textContent=`Restored. ${routine().name} is back to ${v.label} — and the version it replaced is one undo away.`;
+    showTab('activity');renderAll();
+  };
+}
+function renderActivity(){
+  if(!activity.length){$('#activityList').innerHTML='<p class="muted">No restores yet. Break the sample Push Day, then restore it from the timeline.</p>';return;}
+  $('#activityList').innerHTML=activity.map(a=>`<div class="diffrow"><div><b>${a.text}</b><br><span>Approved by you · logged before write</span></div><button class="btn secondary" data-undo="${a.id}">Undo restore</button></div>`).join('');
+  document.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{
+    const a=activity.find(x=>x.id==b.dataset.undo);if(!a)return;
+    const r=routines.find(x=>x.id===a.routineId);
+    const back=JSON.parse(JSON.stringify(a.replaced));back.id=a.replaced.id+'-undo-'+Date.now();back.label='Undo · back to previous live';back.when='Just now';back.note='Undo approved by you.';
+    r.versions.unshift(back);activity=activity.filter(x=>x.id!==a.id);
+    $('#heroStatus').textContent='Undo done. The previous live version is back, and this undo is itself a new protected version.';
+    renderAll();
+  });
+}
+function renderAll(){renderStats();renderRoutines();renderTimeline();renderDiff();renderRestore();renderActivity();}
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.tab===name?'true':'false'));
+  ['timeline','diff','restore','activity','connect'].forEach(n=>$('#tab-'+n).hidden=n!==name);
+}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>showTab(t.dataset.tab));
+$('#search').addEventListener('input',renderRoutines);
+$('#breakBtn').onclick=()=>{
+  if(broken){$('#heroStatus').textContent='Push Day is already broken in this demo. Restore v6 from the timeline to bring it back.';showTab('timeline');return;}
+  selectedRoutine='push';
+  const push=routines[0];
+  push.versions.unshift({id:'push-broken',label:'Fat-finger overwrite',when:'Just now',note:'Oops: program overwritten with an empty template.',exercises:[ex('Barbell Bench Press',1,'1',20,'0:30')]});
+  selectedVersion='push-v6';broken=true;
+  $('#heroStatus').textContent='Broken. Push Day now has 1 exercise at 20 kg. In Hevy alone, the old routine is gone. In REWIND, v6 is right there — restore it.';
+  showTab('timeline');renderAll();
+};
+$('#snapshotBtn').onclick=()=>{
+  const r=routine();const copy=JSON.parse(JSON.stringify(current()));
+  copy.id=r.id+'-snap-'+Date.now();copy.label='Named snapshot · Just now';copy.when='Just now';copy.named=true;copy.note='Snapshot you took on purpose.';
+  r.versions.splice(1,0,copy);
+  $('#heroStatus').textContent=`Snapshot saved for ${r.name}. It sits under the live version in the timeline, ready to restore.`;
+  showTab('timeline');renderAll();
+};
+$('#connectBtn').onclick=()=>{$('#connectStatus').textContent='Demo build: connect opens after the developer app is registered. No account, password, or token is asked for on this page.';};
+$('#exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify({demo:true,routines},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rewind-demo-snapshots.json';a.click();URL.revokeObjectURL(a.href);
+  $('#privacyStatus').textContent='Demo snapshots exported as JSON. Your data leaves only when you tap export.';
+};
+$('#deleteBtn').onclick=()=>{
+  routines=JSON.parse(JSON.stringify(INITIAL));
+  activity=[];restores=0;broken=false;selectedRoutine='push';selectedVersion='push-v5';
+  $('#search').value='';
+  $('#heroStatus').textContent='Sample data is labelled demo data. Nothing here touches a real Hevy account.';
+  $('#privacyStatus').textContent='Demo data deleted and reset to the original sample. In the connected app, disconnect deletes snapshots from active systems without undue delay.';
+  renderAll();
+};
+renderAll();
+</script>
+</body>
+</html>
