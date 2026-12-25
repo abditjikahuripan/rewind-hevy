@@ -1,0 +1,15 @@
+name = "rewind-hevy-backend"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[[kv_namespaces]]
+binding = "REWIND_KV"
+id = "23dc1c1d0b9f44df86b3656b70782091"
+
+[vars]
+HEVY_CLIENT_ID = "71646ecd2721955f7bc9dcf8ec9c9511"
+HEVY_REDIRECT_URI = "https://rewind-hevy-backend.muhammadabdillah825.workers.dev/auth/callback"
+# HEVY_CLIENT_SECRET + REWIND_ENC_KEY = secret env dashboard saja, JANGAN tulis di file ini
