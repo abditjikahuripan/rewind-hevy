@@ -202,6 +202,7 @@ const routine=()=>routines.find(r=>r.id===selectedRoutine);
 const version=()=>routine().versions.find(v=>v.id===selectedVersion)||routine().versions[1]||routine().versions[0];
 const current=()=>routine().versions[0];
 const fmtKg=kg=>kg===0?'bodyweight':kg+' kg';
+const cleanLabel=l=>l.replace(' · Current',''); // only the live version is 'Current'
 
 function diffRows(from,to){
   const rows=[];const a=new Map(from.exercises.map(e=>[e.name,e]));const b=new Map(to.exercises.map(e=>[e.name,e]));
@@ -235,7 +236,7 @@ function renderTimeline(){
   $('#timelineTitle').textContent=`${r.name} — version timeline`;
   $('#versionList').innerHTML=r.versions.map((v,i)=>`
    <div class="version ${i===0?'current':''}">
-     <h3>${v.label}${i===0?'<span class="tag now">live now</span>':''}</h3>
+     <h3>${i===0?v.label:cleanLabel(v.label)}${i===0?'<span class="tag now">live now</span>':''}</h3>
      <p>${v.when} · ${v.exercises.length} exercises · ${v.note}</p>
      <div class="row">
        <button class="btn secondary" data-diff="${v.id}">See exact diff</button>
@@ -247,7 +248,7 @@ function renderTimeline(){
 }
 function renderDiff(){
   const v=version(),c=current();
-  $('#diffTitle').textContent=`${routine().name}: ${v.label} → live now`;
+  $('#diffTitle').textContent=`${routine().name}: ${cleanLabel(v.label)} → live now`;
   const rows=diffRows(v,c);
   $('#diffSub').textContent=v.id===c.id?'This is the live version. Pick an older version in the timeline to compare.':`${rows.length} exact change${rows.length===1?'':'s'} between this version and what is live now. No vibes — every set, rep, kilo and rest timer.`;
   $('#diffList').innerHTML=rows.length?rows.map(r=>`<div class="diffrow"><div><span class="${r.kind}">${r.label}</span> <b>${r.text}</b></div><span>${r.detail}</span></div>`).join(''):'<p class="muted">No differences. This version and the live routine match exercise for exercise.</p>';
@@ -257,7 +258,7 @@ function renderRestore(){
   if(v.id===c.id){$('#restoreBody').innerHTML='<div class="notice ok">This version is already live. Pick an older version in the timeline to preview a restore.</div>';return;}
   $('#restoreBody').innerHTML=`
    <div class="notice">Preview only — nothing has been written. Approving writes exactly the routine below. If you edit this routine in Hevy after previewing, preview again before approving. Your current version is snapshotted before anything writes, so you can undo by restoring it.</div>
-   <h3>${routine().name}: live now → ${v.label} (${v.when})</h3>
+   <h3>${routine().name}: live now → ${cleanLabel(v.label)} (${v.when})</h3>
    ${rows.length?rows.map(r=>`<div class="diffrow"><div><span class="${r.kind}">${r.label}</span> <b>${r.text}</b></div><span>${r.detail}</span></div>`).join(''):'<p class="muted">No exercise differences.</p>'}
    <h3>Exact routine that will be written</h3>
    <table><thead><tr><th>Exercise</th><th>Sets × reps</th><th>Weight</th><th>Rest</th></tr></thead>
@@ -275,9 +276,9 @@ function renderRestore(){
     restored.label='Restored · '+v.label.replace(/^v\d+ · /,'');
     restored.when='Just now';restored.note='Restored by your approval. Previous live version kept for undo.';
     routine().versions.unshift(restored);
-    activity.unshift({id:Date.now(),text:`${routine().name} restored to ${v.label}. Replaced version kept for undo.`,routineId:routine().id,replaced});
+    activity.unshift({id:Date.now(),text:`${routine().name} restored to ${cleanLabel(v.label)}. Replaced version kept for undo.`,routineId:routine().id,replaced});
     restores++;broken=false;selectedVersion=routine().versions[1]?.id;
-    $('#heroStatus').textContent=`Restored. ${routine().name} is back to ${v.label} — and the version it replaced is one undo away.`;
+    $('#heroStatus').textContent=`Restored. ${routine().name} is back to ${cleanLabel(v.label)} — and the version it replaced is one undo away.`;
     showTab('activity');renderAll();
   };
 }
