@@ -30,7 +30,7 @@ async function tokenRequest(env, fields) {
   });
   if (!res.ok) {
     let detail = '';
-    try { const e = await res.json(); detail = String(e.error_description || e.error || '').slice(0, 120); } catch {}
+    try { const e = await res.json(); detail = String(e.error_description || e.error || '').replace(/[A-Za-z0-9_-]{32,}/g, '[redacted]').slice(0, 120); } catch {}
     throw new Error(`token request failed (${res.status})${detail ? ': ' + detail : ''}`);
   }
   return res.json();
@@ -203,7 +203,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 <section class="card">
   <h2>Privacy, in plain words</h2>
   <p class="muted">REWIND asks for the smallest access that can do the job: <b>modify-routine</b> (read routines, restore a version you approve) and <b>read-exercise</b> (exercise names for readable diffs). Not requested: no workouts, no body data, no profile.</p>
-  <p class="muted">OAuth runs server-side; tokens are encrypted at rest and never reach this page, a public repo, or a screenshot. Snapshots exist for one purpose — giving your routine back. They are shown only to you, never sold, never used to train a model, The 100 most recent versions per routine are kept (older versions are pruned automatically); there is no per-snapshot delete — disconnect deletes tokens and all snapshots immediately. Full privacy notice: <a href="https://abditjikahuripan.github.io/rewind-hevy/privacy.html">abditjikahuripan.github.io/rewind-hevy/privacy.html</a>.</p>
+  <p class="muted">OAuth runs server-side; tokens are encrypted at rest and never reach this page, a public repo, or a screenshot. Snapshots exist for one purpose — giving your routine back. They are shown only to you, never sold, never used to train a model. The 100 most recent versions per routine are kept (older versions are pruned automatically); there is no per-snapshot delete — disconnect deletes tokens and all snapshots immediately. Full privacy notice: <a href="https://abditjikahuripan.github.io/rewind-hevy/privacy.html">abditjikahuripan.github.io/rewind-hevy/privacy.html</a>.</p>
   <div class="row">
     <button class="btn secondary" id="exportBtn" disabled>Export my snapshots (JSON)</button>
     <button class="btn danger" id="disconnectBtn" disabled>Disconnect &amp; delete my data</button>
@@ -229,7 +229,7 @@ async function load(){
   approveBox.innerHTML='';
   try{
     const s=await api('/api/session');
-    if(!s.connected){setConnected(false);list.innerHTML='<p class="muted">Not connected yet. Tap <b>Connect with Hevy</b> above — your first snapshot is taken during connect, then return to this /app page to see your versions.</p>';show('Not connected. No data is stored before you connect.');return}
+    if(!s.connected){setConnected(false);list.innerHTML='<p class="muted">Not connected yet. Tap <b>Connect with Hevy</b> above — your first snapshot is taken during connect and you land back here with your versions.</p>';show('Not connected. No data is stored before you connect.');return}
     setConnected(true,s.username||'your Hevy account');
     const e=await api('/api/export');list.innerHTML='';
     const groups=Object.entries(e.versions||{});
@@ -270,7 +270,7 @@ async function load(){
     else show(total+' protected version'+(total===1?'':'s')+' across '+groups.length+' routine'+(groups.length===1?'':'s')+'. Preview any version before approving a restore.');
   }catch(x){
     setConnected(false);
-    list.innerHTML='<p class="muted">Not connected yet. Tap <b>Connect with Hevy</b> above — your first snapshot is taken during connect, then return to this /app page to see your versions.</p>';
+    list.innerHTML='<p class="muted">Not connected yet. Tap <b>Connect with Hevy</b> above — your first snapshot is taken during connect and you land back here with your versions.</p>';
     show('Not connected. No data is stored before you connect.');
   }
 }
@@ -314,10 +314,18 @@ export default {
           tokens: await encrypt(env, JSON.stringify({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + t.expires_in * 1000 })) });
         let snapshot = 'done'; try { await snapshotUser(env, uid, 'connect'); } catch { snapshot = 'pending'; }
         const cookie = `rewind_session=${encodeURIComponent(uid)}.${await hmac(env, uid)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`;
-        // uid is t.user_id, NOT the username — return it, or the browser can never call /api/*
-        return json(200, { connected: true, uid, username: t.username || null, snapshot, app: '/app' }, { 'Set-Cookie': cookie });
+        // Land the judge/user straight in the app (session cookie carries auth;
+        // uid stays out of URLs). Snapshot already taken above, or pending ->
+        // /app's Snapshot now covers it.
+        return new Response(null, { status: 302, headers: { Location: '/app', 'Set-Cookie': cookie } });
       }
       if (url.pathname === '/app') return new Response(APP_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      if (url.pathname === '/api/session') {
+        const uid = await sessionUid(env, req);
+        if (!uid) return json(200, { connected: false });
+        const rec = await loadUser(env, uid);
+        return json(200, { connected: Boolean(rec), uid, username: rec?.username || null });
+      }
       if (url.pathname.startsWith('/api/')) {
         // Cookie session is the credential; uid query no longer required (uid is the
         // opaque Hevy user_id, which the browser cannot guess). If uid is supplied it
@@ -326,7 +334,6 @@ export default {
         const qUid = url.searchParams.get('uid');
         if (!uid || (qUid && qUid !== uid)) return json(401, { error: 'connect Hevy first' });
         const u = uid;
-        if (url.pathname === '/api/session') { const rec = await loadUser(env, u); return json(200, { connected: Boolean(rec), uid: u, username: rec?.username || null }); }
         if (url.pathname === '/api/snapshot' && req.method === 'POST') return json(200, { added: await snapshotUser(env, u, 'manual') });
         if (url.pathname === '/api/restore/preview') return json(200, await restoreVersion(env, u, url.searchParams.get('routine'), url.searchParams.get('version'), true));
         if (url.pathname === '/api/restore' && req.method === 'POST') return json(200, await restoreVersion(env, u, url.searchParams.get('routine'), url.searchParams.get('version'), false));
