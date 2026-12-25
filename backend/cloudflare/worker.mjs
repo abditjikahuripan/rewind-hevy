@@ -191,7 +191,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 <section class="steps" aria-label="How REWIND works">
   <div class="step"><b>1 · Snapshot</b><span>REWIND checks your routines about every 15 minutes and keeps a version whenever one changes. Snapshot now forces a check.</span></div>
   <div class="step"><b>2 · Versions</b><span>Every protected version is listed below with its time and why it was taken. Nothing is overwritten silently.</span></div>
-  <div class="step"><b>3 · Preview, then approve</b><span>Preview shows the exact routine that would be written. Nothing writes until you approve — and the version it replaces is snapshotted first, so undo always exists.</span></div>
+  <div class="step"><b>3 · Preview, then approve</b><span>Preview shows the exact routine that would be written. Nothing writes until you approve — and the version it replaces is snapshotted first, so you can undo by restoring it.</span></div>
 </section>
 <section class="card">
   <h2>Your protected versions</h2>
@@ -203,7 +203,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px}
 <section class="card">
   <h2>Privacy, in plain words</h2>
   <p class="muted">REWIND asks for the smallest access that can do the job: <b>modify-routine</b> (read routines, restore a version you approve) and <b>read-exercise</b> (exercise names for readable diffs). Not requested: no workouts, no body data, no profile.</p>
-  <p class="muted">OAuth runs server-side; tokens are encrypted at rest and never reach this page, a public repo, or a screenshot. Snapshots exist for one purpose — giving your routine back. They are shown only to you, never sold, never used to train a model, and kept until you delete them or disconnect.</p>
+  <p class="muted">OAuth runs server-side; tokens are encrypted at rest and never reach this page, a public repo, or a screenshot. Snapshots exist for one purpose — giving your routine back. They are shown only to you, never sold, never used to train a model, The 100 most recent versions per routine are kept (older versions are pruned automatically); there is no per-snapshot delete — disconnect deletes tokens and all snapshots immediately. Full privacy notice: <a href="https://abditjikahuripan.github.io/rewind-hevy/privacy.html">abditjikahuripan.github.io/rewind-hevy/privacy.html</a>.</p>
   <div class="row">
     <button class="btn secondary" id="exportBtn" disabled>Export my snapshots (JSON)</button>
     <button class="btn danger" id="disconnectBtn" disabled>Disconnect &amp; delete my data</button>
@@ -250,7 +250,7 @@ async function load(){
             const p=await api('/api/restore/preview?routine='+encodeURIComponent(rid)+'&version='+encodeURIComponent(v.id));
             show('PREVIEW ONLY — nothing has been written.\\nChanged vs live routine: '+(p.changed?'yes':'no, this version already matches live')+'\\nExact payload that Approve would write:\\n'+JSON.stringify(p.payload,null,2));
             const note=document.createElement('p');note.className='notice';
-            note.textContent='Approving writes exactly the payload above. Your current live version is snapshotted first, so undo always exists.';
+            note.textContent='Approving writes exactly the payload above. Your current live version is snapshotted first, so you can undo by restoring it. If you edited this routine in Hevy after previewing, preview again before approving.';
             const ap=document.createElement('button');ap.className='btn';ap.textContent='✓ Approve restore';
             const cancel=document.createElement('button');cancel.className='btn secondary';cancel.textContent='Cancel — write nothing';
             cancel.onclick=()=>{approveBox.innerHTML='';show('Cancelled. Nothing was written.')};
